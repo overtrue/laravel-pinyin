@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  consumer:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.3', '8.4', '8.5', '8.6']
+        laravel: ['^12.0', '^13.0']
+        dependencies: [lowest, highest]
+        exclude:
+          - php: '8.2'
+            laravel: '^13.0'
+          - php: '8.6'
+            laravel: '^12.0'
+    steps:
+      - uses: actions/checkout@v6
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          tools: composer:v2
+          coverage: none
+      - run: composer validate --strict
+      - name: Resolve consumer dependencies
+        env:
+          LARAVEL: ${{ matrix.laravel }}
+          DEPENDENCIES: ${{ matrix.dependencies }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/consumer"
+          cd "$RUNNER_TEMP/consumer"
+          composer init --name=ci/consumer --no-interaction
+          composer config repositories.local "{\"type\":\"path\",\"url\":\"$GITHUB_WORKSPACE\",\"options\":{\"versions\":{\"overtrue/laravel-pinyin\":\"dev-ci\"}}}"
+          composer require --no-update "overtrue/laravel-pinyin:dev-ci" "laravel/framework:$LARAVEL"
+          if [ "$DEPENDENCIES" = lowest ]; then
+            composer update --prefer-lowest --prefer-stable --prefer-dist --no-interaction --no-plugins --no-scripts
+          else
+            composer update --prefer-dist --no-interaction --no-plugins --no-scripts
+          fi
+          composer check-platform-reqs --no-dev
+          composer show laravel/framework
+          composer show guzzlehttp/guzzle
+          composer audit --no-dev
+          php "$GITHUB_WORKSPACE/tests/smoke.php" "$PWD/vendor/autoload.php"
+      - name: Lint PHP files
+        run: find src tests -name '*.php' -print0 | xargs -0 -n1 php -l
+
+  development:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.3', '8.4', '8.5', '8.6']
+    steps:
+      - uses: actions/checkout@v6
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          tools: composer:v2
+          coverage: none
+      - run: composer update --prefer-dist --no-interaction --no-plugins --no-scripts
+      - run: composer check-platform-reqs
+      - run: composer audit
