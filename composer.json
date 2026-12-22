@@ -12,6 +12,9 @@
     "laravel/framework": "^12.0|^13.0",
     "overtrue/pinyin": "^6.0"
   },
+  "conflict": {
+        "guzzlehttp/guzzle": ">=7.0.0 <7.19.1 || >=8.0.0 <8.8.1"
+    },
   "autoload": {
     "psr-4": {
       "Overtrue\\LaravelPinyin\\": "src/"

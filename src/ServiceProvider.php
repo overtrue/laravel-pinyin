@@ -20,7 +20,7 @@ class ServiceProvider extends LaravelServiceProvider
     public function register()
     {
         $this->app->singleton(Pinyin::class, function ($app) {
-            return new Pinyin();
+            return new PinyinAdapter();
         });
 
         $this->app->alias(Pinyin::class, 'pinyin');
